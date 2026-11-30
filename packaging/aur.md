@@ -1,6 +1,6 @@
 # Arch User Repository
 
-Filegram is packaged as [`filegram-bin`](https://aur.archlinux.org/packages/filegram-bin) because the package installs the prebuilt upstream Linux binary.
+`packaging/aur/` contains a ready-to-submit `filegram-bin` package, named this way because it installs the prebuilt upstream Linux binary. After publication in AUR, install it with:
 
 ```sh
 yay -S filegram-bin
