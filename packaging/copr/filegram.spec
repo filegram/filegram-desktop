@@ -7,6 +7,18 @@ License:        MIT
 URL:            https://github.com/filegram/filegram-desktop
 Source0:        https://github.com/filegram/filegram-desktop/archive/refs/tags/v%{version}.tar.gz#/%{name}-%{version}.tar.gz
 
+Requires:       hicolor-icon-theme
+Requires:       libglvnd
+Requires:       libX11
+Requires:       libxcb
+Requires:       libXcursor
+Requires:       libXi
+Requires:       libxkbcommon
+Requires:       libxkbcommon-x11
+Requires:       libXrandr
+Requires:       vulkan-loader
+Requires:       wayland
+
 BuildRequires:  rust-packaging
 BuildRequires:  gcc
 BuildRequires:  pkgconf-pkg-config

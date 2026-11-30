@@ -8,7 +8,9 @@ pkgdesc='Disk space analyzer with an interactive treemap'
 arch=('x86_64')
 url='https://github.com/filegram/filegram-desktop'
 license=('MIT')
-depends=('glibc' 'gcc-libs')
+depends=('glibc' 'gcc-libs' 'hicolor-icon-theme' 'libglvnd' 'libx11' 'libxcb'
+         'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'libxrandr'
+         'vulkan-icd-loader' 'wayland')
 provides=('filegram')
 conflicts=('filegram')
 options=('!debug')

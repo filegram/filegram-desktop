@@ -35,3 +35,27 @@ jobs:
           path: |
             dist/*.src.rpm
             dist/*.rpm
+
+  smoke:
+    name: Install and run on clean Fedora
+    needs: build
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: filegram-copr-${{ inputs.version }}
+
+      - name: Install package and render a frame
+        run: |
+          set -euo pipefail
+          dnf -y install xorg-x11-server-Xvfb xorg-x11-xauth mesa-vulkan-drivers
+          dnf -y install ./filegram-[0-9]*.x86_64.rpm
+          mkdir -p /tmp/filegram-smoke/sub /tmp/filegram-home
+          truncate -s 16384 /tmp/filegram-smoke/big.bin
+          truncate -s 4096 /tmp/filegram-smoke/small.bin
+          truncate -s 8192 /tmp/filegram-smoke/sub/nested.bin
+          HOME=/tmp/filegram-home XDG_CONFIG_HOME=/tmp/filegram-home/config \
+            WINIT_UNIX_BACKEND=x11 WGPU_BACKEND=vulkan \
+            FILEGRAM_SMOKE=1 FILEGRAM_SMOKE_PATH=/tmp/filegram-smoke \
+            timeout 60 xvfb-run -a filegram

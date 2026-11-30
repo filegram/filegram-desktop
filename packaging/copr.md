@@ -11,7 +11,7 @@ Create a COPR project named `filegram` with current stable Fedora x86_64 chroots
 - **Spec File:** `packaging/copr/filegram.spec`
 - **SRPM build method:** `make srpm`
 
-Enable package auto-rebuild and connect the COPR GitHub webhook for tag creation. Because release tags are named `vX.Y.Z` rather than `filegram-X.Y.Z`, append `/filegram/` to the webhook URL so COPR knows which package to rebuild.
+For every release, update **Committish** to the new tag and trigger a build. A COPR webhook only triggers builds; it does not update this field, so a fixed-tag webhook would rebuild an old release. If a tag webhook is configured, append `/filegram/` to its URL because release tags are named `vX.Y.Z`, and update **Committish** before the relevant build.
 
 Install with:
 

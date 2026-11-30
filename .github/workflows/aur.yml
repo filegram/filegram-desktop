@@ -24,10 +24,38 @@ jobs:
           runuser -u builder -- makepkg --printsrcinfo > .SRCINFO.generated
           diff -u .SRCINFO .SRCINFO.generated
           runuser -u builder -- makepkg -f --nodeps --noconfirm
-          namcap PKGBUILD filegram-bin-*.pkg.tar.zst
+          namcap PKGBUILD filegram-bin-*.pkg.tar.zst | tee namcap.log
+          if grep -q '^E:' namcap.log; then
+            echo 'namcap reported dependency errors' >&2
+            exit 1
+          fi
 
       - name: Upload AUR package
         uses: actions/upload-artifact@v7
         with:
           name: filegram-aur-package
           path: packaging/aur/filegram-bin-*.pkg.tar.zst
+
+  smoke:
+    name: Install and run on clean Arch
+    needs: build
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: filegram-aur-package
+
+      - name: Install package and render a frame
+        run: |
+          set -euo pipefail
+          pacman -Sy --noconfirm --needed xorg-server-xvfb xorg-xauth mesa vulkan-swrast
+          pacman -U --noconfirm filegram-bin-*.pkg.tar.zst
+          mkdir -p /tmp/filegram-smoke/sub /tmp/filegram-home
+          truncate -s 16384 /tmp/filegram-smoke/big.bin
+          truncate -s 4096 /tmp/filegram-smoke/small.bin
+          truncate -s 8192 /tmp/filegram-smoke/sub/nested.bin
+          HOME=/tmp/filegram-home XDG_CONFIG_HOME=/tmp/filegram-home/config \
+            WINIT_UNIX_BACKEND=x11 WGPU_BACKEND=vulkan \
+            FILEGRAM_SMOKE=1 FILEGRAM_SMOKE_PATH=/tmp/filegram-smoke \
+            timeout 60 xvfb-run -a filegram
