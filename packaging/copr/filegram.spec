@@ -17,7 +17,9 @@ Requires:       libxkbcommon
 Requires:       libxkbcommon-x11
 Requires:       libXrandr
 Requires:       vulkan-loader
-Requires:       wayland
+Requires:       libwayland-client
+Requires:       libwayland-cursor
+Requires:       libwayland-egl
 
 BuildRequires:  rust-packaging
 BuildRequires:  gcc
