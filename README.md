@@ -81,6 +81,16 @@ The snap is strictly confined, so it can scan your home directory and any
 mounted drive. Use the .deb, the AppImage or the Flatpak to scan system paths
 such as `/usr` or `/var`.
 
+### Linux (Fedora COPR)
+
+Filegram is also available for Fedora 43, 44, and 45 from
+[stan220mail/filegram](https://copr.fedorainfracloud.org/coprs/stan220mail/filegram/):
+
+```sh
+sudo dnf copr enable stan220mail/filegram
+sudo dnf install filegram
+```
+
 ### Linux (Flatpak)
 
 A single-file Flatpak bundle is attached to every release. Download

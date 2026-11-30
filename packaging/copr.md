@@ -1,6 +1,6 @@
 # Fedora COPR
 
-The COPR package builds Filegram from the source archive of an exact `vX.Y.Z` tag. `packaging/copr/filegram.spec` contains the RPM recipe; `.copr/Makefile` implements COPR's `make srpm` source method.
+Filegram is published as [`stan220mail/filegram`](https://copr.fedorainfracloud.org/coprs/stan220mail/filegram/) with builds for Fedora 43, 44, and 45 on x86_64. The COPR package builds Filegram from the source archive of an exact `vX.Y.Z` tag. `packaging/copr/filegram.spec` contains the RPM recipe; `.copr/Makefile` implements COPR's `make srpm` source method.
 
 ## Project configuration
 
@@ -16,7 +16,7 @@ For every release, update **Committish** to the new tag and trigger a build. A C
 Install with:
 
 ```sh
-sudo dnf copr enable <owner>/filegram
+sudo dnf copr enable stan220mail/filegram
 sudo dnf install filegram
 ```
 
