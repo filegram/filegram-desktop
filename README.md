@@ -35,6 +35,8 @@ Pre-built binaries are published to the rolling
 - **macOS** — universal (Intel + Apple Silicon) `.app` bundle in a `.dmg`.
 - **Linux (x86_64)** — `.deb`, `.rpm` and AppImage packages, plus a plain binary.
 
+Filegram is also listed in the [AppImageHub catalog](https://appimage.github.io/Filegram/).
+
 For other platforms, build from source below.
 
 ### macOS (Homebrew)
