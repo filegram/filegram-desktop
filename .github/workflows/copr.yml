@@ -26,7 +26,7 @@ jobs:
           make -f .copr/Makefile srpm VERSION='${{ inputs.version }}' outdir="$PWD/dist" spec="$PWD/packaging/copr/filegram.spec"
           dnf -y builddep dist/*.src.rpm
           rpmbuild --rebuild dist/*.src.rpm
-          cp /root/rpmbuild/RPMS/x86_64/*.rpm dist/
+          cp "$(rpm --eval '%{_rpmdir}')"/x86_64/*.rpm dist/
 
       - name: Upload RPM packages
         uses: actions/upload-artifact@v7
