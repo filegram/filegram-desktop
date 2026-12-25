@@ -113,6 +113,9 @@ flatpak run io.github.filegram.Filegram
 
 ## Terminal mode (CLI / TUI)
 
+> Full CLI + MCP reference with examples and functional-testing guide:
+> **[docs/cli-and-mcp.md](docs/cli-and-mcp.md)**
+
 The `filegram` binary runs in one of two modes:
 
 - **GUI mode** — the default when a graphical desktop session is available
@@ -177,6 +180,9 @@ In the TUI, `Tab` switches between **List** and **Bricks** (treemap) views:
 | `q`, `Esc`, `Ctrl+C` | Quit |
 
 ## MCP server (for AI agents)
+
+See **[docs/cli-and-mcp.md](docs/cli-and-mcp.md)** for full tool
+parameters, JSON-RPC wire examples, response schemas and a ready-to-run Python functional-test script.
 
 Filegram can run as a [Model Context Protocol](https://modelcontextprotocol.io/)
 server over stdio (newline-delimited JSON-RPC 2.0). In this mode it never opens a
