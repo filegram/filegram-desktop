@@ -193,14 +193,20 @@ pub fn level1(tree: &FsTree, current: NodeId, size: Size) -> Vec<(Brick, Rectang
 
     // Displayed weights for a given tail size; the buffer is reused.
     let mut shown: Vec<f32> = Vec::with_capacity(weights.len());
-    let mut rects_for = |collapsed: usize| {
+    let mut rects_for = |collapsed: usize| -> Vec<Rectangle> {
         let kept = weights.len() - collapsed;
         shown.clear();
         shown.extend_from_slice(&weights[..kept]);
         if collapsed > 0 {
             shown.push(suffix[kept]);
         }
-        layout(&shown, bounds)
+        layout(
+            &shown,
+            crate::treemap::Rect::new(bounds.x, bounds.y, bounds.width, bounds.height),
+        )
+        .into_iter()
+        .map(|r| Rectangle::new(Point::new(r.x, r.y), Size::new(r.width, r.height)))
+        .collect()
     };
 
     // Phase 1: collapse the tail from the first brick whose caption cannot fit.

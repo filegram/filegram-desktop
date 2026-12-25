@@ -42,6 +42,7 @@ assets = [
 ]
 
 [dependencies]
+futures = "0.3"
 iced = { version = "0.14", features = ["canvas", "svg"] }
 rayon = "1"
 open = "5"

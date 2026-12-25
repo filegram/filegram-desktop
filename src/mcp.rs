@@ -244,10 +244,7 @@ impl McpServer {
                 .and_then(Value::as_f64)
                 .filter(|h| *h > 0.0 && *h <= 100_000.0)
                 .ok_or("layout.height must be a positive number")?;
-            let area = iced::Rectangle::new(
-                iced::Point::new(0.0, 0.0),
-                iced::Size::new(width as f32, height as f32),
-            );
+            let area = treemap::Rect::new(0.0, 0.0, width as f32, height as f32);
             let weights: Vec<f32> = bricks
                 .iter()
                 .map(|b| treemap::normalize_weight(b.size_bytes))

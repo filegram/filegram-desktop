@@ -11,8 +11,8 @@ use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
-use iced::futures::Stream;
-use iced::futures::channel::mpsc;
+use futures::Stream;
+use futures::channel::mpsc;
 use rayon::prelude::*;
 
 use crate::fs_tree::{FsTree, ScanNode};
@@ -377,8 +377,8 @@ fn scan_dir(
 mod tests {
     use super::*;
     use crate::fs_tree::DIR_ENTRY_SIZE;
-    use iced::futures::StreamExt;
-    use iced::futures::executor::block_on;
+    use futures::StreamExt;
+    use futures::executor::block_on;
     use std::fs;
     use std::sync::atomic::Ordering;
 

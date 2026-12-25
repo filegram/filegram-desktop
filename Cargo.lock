@@ -1302,6 +1302,7 @@ dependencies = [
  "crossterm",
  "dirs",
  "fs4",
+ "futures",
  "iced",
  "libc",
  "open",

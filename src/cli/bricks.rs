@@ -32,9 +32,11 @@ pub fn brick_rects(tree: &FsTree, children: &[NodeId], area: CellRect) -> Vec<Ce
         .iter()
         .map(|&id| normalize_weight(tree.node(id).size))
         .collect();
-    let virtual_area = iced::Rectangle::new(
-        iced::Point::new(area.x as f32, area.y as f32 * CELL_ASPECT),
-        iced::Size::new(area.width as f32, area.height as f32 * CELL_ASPECT),
+    let virtual_area = crate::treemap::Rect::new(
+        area.x as f32,
+        area.y as f32 * CELL_ASPECT,
+        area.width as f32,
+        area.height as f32 * CELL_ASPECT,
     );
     let floats = layout_with_min_height(
         &weights,
@@ -294,10 +296,7 @@ mod tests {
         let weights: Vec<f32> = (0..15)
             .map(|i| normalize_weight((1_000_000u64 * (15 - i) * (15 - i)) / 4))
             .collect();
-        let area = iced::Rectangle::new(
-            iced::Point::new(0.0, 0.0),
-            iced::Size::new(100.0, 24.0 * CELL_ASPECT),
-        );
+        let area = crate::treemap::Rect::new(0.0, 0.0, 100.0, 24.0 * CELL_ASPECT);
         let bands = |min_h: f32| {
             let mut ys: Vec<i32> = layout_with_min_height(&weights, area, min_h)
                 .iter()
