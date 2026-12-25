@@ -29,6 +29,10 @@ Built with [Rust](https://www.rust-lang.org/), [iced](https://iced.rs/) (GUI) an
 - **Terminal mode** — interactive `ncdu`-style TUI plus scriptable table, tree
   and JSON reports, built into the same binary. Opens automatically when no
   graphical desktop shell is available, or on demand with `--cli`.
+- **MCP server for AI agents** — `filegram --mcp` exposes scanning, treemap
+  bricks, largest files, disk usage, open/reveal, trash and settings over the
+  Model Context Protocol (stdio). Also handy for black-box functional testing
+  without a display.
 
 ## Installation
 
@@ -171,6 +175,78 @@ In the TUI, `Tab` switches between **List** and **Bricks** (treemap) views:
 | `r` | Rescan current directory |
 | `o` | Reveal selected item in the OS file manager |
 | `q`, `Esc`, `Ctrl+C` | Quit |
+
+## MCP server (for AI agents)
+
+Filegram can run as a [Model Context Protocol](https://modelcontextprotocol.io/)
+server over stdio (newline-delimited JSON-RPC 2.0). In this mode it never opens a
+window, even when `DISPLAY`/`WAYLAND_DISPLAY` is set, and never writes non-JSON
+output to stdout. Telemetry and update checks are disabled in MCP mode.
+
+### Client configuration
+
+Add to your MCP client config (Claude Desktop, Cursor, Kimi Code, etc.):
+
+```json
+{
+  "mcpServers": {
+    "filegram": {
+      "command": "filegram",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+Use the absolute path to the binary if `filegram` is not on `PATH` (for example
+`/Applications/Filegram.app/Contents/MacOS/filegram` on macOS). For Claude Code:
+
+```sh
+claude mcp add filegram -- /path/to/filegram --mcp
+```
+
+### Tools
+
+After `scan`, the directory tree is cached in the MCP server process, so agents
+can drill down into bricks repeatedly without rescanning the disk.
+
+| Tool | What it does | Main arguments |
+|------|--------------|----------------|
+| `scan` | Parallel scan of a directory; caches the tree and returns summary, volume usage and child bricks | `path` (default `.`), `top` (30), `depth` (1), `sort` (`size`/`name`/`files`), `exclude_hidden` |
+| `rescan` | Rescans the cached root (or a new `path`) and refreshes the cache | `path`, `top`, `depth`, `sort`, `exclude_hidden` |
+| `bricks` | Lists child bricks of a cached node without rescanning; pagination and optional treemap rectangles | `node_id` or `path` (default: root), `top` (30), `offset` (0), `depth` (1), `sort`, `show_hidden`, `layout` (`{width, height, min_row_height?}`) |
+| `largest_files` | Top N largest individual files in the whole cached tree or a subtree | `top` (50), `min_size_bytes`, `node_id`/`path`, `show_hidden` |
+| `disks` | Mounted volumes/drives with total, used and free space | — |
+| `open` | Opens an item in the OS default app or reveals it in the file manager | `node_id` or `path`, `reveal` (false), `dry_run` (false — validate only) |
+| `trash` | Moves an item to the OS trash with confirmation preview | `node_id` or `path`, `confirm` (false = preview only) |
+| `settings` | Reads or updates persisted theme and language | `theme` (`light`/`dark`/`system`), `lang` (tag or `system`) |
+
+Each brick contains `node_id`, `name`, `path`, `is_dir`, `size_bytes`,
+`size_human`, `files` (files in subtree), `percent_of_parent`, `percent_of_root`
+and optional nested `children` and `rect`. Successful calls return both
+`structuredContent` (machine-readable JSON) and a readable text summary in
+`content` for clients that only read text.
+
+Safety details for agents and functional tests:
+
+- `trash` with default `confirm: false` only returns a preview and never deletes;
+  pass `confirm: true` to actually move to trash. After a confirmed trash the
+  cached tree and summary are updated in place (removable again via `bricks`).
+  The scan root itself cannot be trashed.
+- `open` supports `dry_run: true` (verifies the target exists and returns the
+  planned action without launching anything). `settings` changes the persisted
+  theme (`light`/`dark`/`system`) and language (`lang` tag or `system`).
+
+### Functional testing via MCP
+
+`tests/mcp.rs` exercises the real binary end-to-end over stdio (`initialize`,
+`ping`, `tools/list`, every tool's success and error paths, `trash` confirmation
+and cache update, `settings` persistence, malformed JSON recovery and shutdown)
+with fake `DISPLAY`/`WAYLAND_DISPLAY` values, proving MCP never needs a display:
+
+```sh
+cargo test --test mcp
+```
 
 ## Building from source
 

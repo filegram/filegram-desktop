@@ -8,6 +8,7 @@ mod fs_tree;
 mod functional_test;
 mod history;
 mod i18n;
+mod mcp;
 mod release;
 mod scanner;
 mod settings;
@@ -1317,6 +1318,9 @@ fn main() -> std::process::ExitCode {
     }
 
     let cli_args = cli::Cli::parse();
+    if cli_args.mcp {
+        return mcp::run_stdio();
+    }
     // CI smoke/functional runs set FILEGRAM_SMOKE / FILEGRAM_FUNCTIONAL_TEST and
     // must exercise the window even in unusual environments.
     let force_gui_test = std::env::var_os("FILEGRAM_SMOKE").is_some()

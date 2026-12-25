@@ -59,6 +59,10 @@ pub struct Cli {
     #[arg(long)]
     pub cli: bool,
 
+    /// Run as a Model Context Protocol (MCP) stdio server for AI agents (JSON-RPC on stdin/stdout)
+    #[arg(long)]
+    pub mcp: bool,
+
     /// Directory to scan (defaults to the current directory in terminal mode)
     pub path: Option<PathBuf>,
 
