@@ -1296,7 +1296,7 @@ dependencies = [
 
 [[package]]
 name = "filegram"
-version = "0.2.13-dev"
+version = "0.2.13"
 dependencies = [
  "clap",
  "crossterm",
