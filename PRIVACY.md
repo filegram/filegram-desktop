@@ -5,7 +5,8 @@ no file name, folder name, path or file content is ever sent anywhere.
 
 Filegram can send anonymous usage statistics, which is what this document is
 about. Update checks against the GitHub releases API are separate and always
-on; they send nothing but the request itself.
+on; they send nothing but the request itself. Both apply to GUI mode only:
+terminal mode (`--cli`, the TUI and one-off reports) runs neither.
 
 ## What is sent
 

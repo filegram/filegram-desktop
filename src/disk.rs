@@ -17,6 +17,10 @@ impl DiskUsage {
             ((self.used as f64 / self.total as f64) as f32).min(1.0)
         }
     }
+
+    pub fn free(&self) -> u64 {
+        self.total.saturating_sub(self.used)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

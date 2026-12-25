@@ -28,6 +28,14 @@ fn worst_row_score(heaviest: f32, lightest: f32, sum: f32, area_width: f32, rati
 /// so a heavier trailing weight (the rest brick from `diskmap::level1`) is
 /// judged correctly even though input is not strictly descending.
 pub fn layout(weights: &[f32], area: Rectangle) -> Vec<Rectangle> {
+    layout_with_min_height(weights, area, MIN_ROW_HEIGHT)
+}
+
+pub fn layout_with_min_height(
+    weights: &[f32],
+    area: Rectangle,
+    min_row_height: f32,
+) -> Vec<Rectangle> {
     let total: f32 = weights.iter().sum();
     if weights.is_empty() || total <= 0.0 || area.width <= 0.0 || area.height <= 0.0 {
         return vec![Rectangle::new(area.position(), iced::Size::ZERO); weights.len()];
@@ -67,7 +75,7 @@ pub fn layout(weights: &[f32], area: Rectangle) -> Vec<Rectangle> {
     }
 
     // Merge an unreadably thin last row into the previous one.
-    while rows.len() > 1 && rows.last().unwrap().1 * ratio / area.width < MIN_ROW_HEIGHT {
+    while rows.len() > 1 && rows.last().unwrap().1 * ratio / area.width < min_row_height {
         let (_, thin_sum) = rows.pop().unwrap();
         rows.last_mut().unwrap().1 += thin_sum;
     }

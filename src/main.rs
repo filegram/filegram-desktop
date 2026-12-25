@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod cli;
 mod disk;
 mod diskmap;
 mod format;
@@ -1306,30 +1307,66 @@ fn map_canvas(app: &App) -> Element<'_, Message> {
     .into()
 }
 
-fn main() -> iced::Result {
-    if std::env::args().any(|arg| arg == "--telemetry-dump") {
+fn main() -> std::process::ExitCode {
+    use clap::Parser;
+    use std::process::ExitCode;
+
+    if std::env::args_os().any(|arg| arg == "--telemetry-dump") {
         print_telemetry_dump();
-        return Ok(());
+        return ExitCode::SUCCESS;
     }
-    iced::application(boot, update, view)
-        .title("Filegram")
-        .theme(App::theme)
-        .subscription(subscription)
-        .window(iced::window::Settings {
-            size: Size::new(1024.0, 768.0),
-            // Pre-rendered RGBA so `from_rgba` needs no image decoder, unlike
-            // `from_file_data` which would pull the whole `image` feature.
-            icon: Some(
-                iced::window::icon::from_rgba(
-                    include_bytes!("../assets/icon/icon-64.rgba").to_vec(),
-                    64,
-                    64,
-                )
-                .expect("assets/icon/icon-64.rgba must hold exactly 64x64 RGBA pixels"),
-            ),
-            ..Default::default()
-        })
-        .run()
+
+    let cli_args = cli::Cli::parse();
+    // CI smoke/functional runs set FILEGRAM_SMOKE / FILEGRAM_FUNCTIONAL_TEST and
+    // must exercise the window even in unusual environments.
+    let force_gui_test = std::env::var_os("FILEGRAM_SMOKE").is_some()
+        || std::env::var_os("FILEGRAM_FUNCTIONAL_TEST").is_some();
+    let gui_shell = cli::gui_shell_available() || force_gui_test;
+    if cli::select_mode(cli_args.cli, cli::cli_options_requested(&cli_args), gui_shell)
+        == cli::RunMode::Cli
+    {
+        return cli::run_cli(cli_args);
+    }
+
+    let initial_scan = cli_args.path.filter(|path| path.is_dir());
+    let result = iced::application(
+        move || {
+            let (mut app, mut task) = boot();
+            if let Some(path) = &initial_scan {
+                app.path_input = path.display().to_string();
+                task = Task::batch([task, Task::done(Message::StartScan)]);
+            }
+            (app, task)
+        },
+        update,
+        view,
+    )
+    .title("Filegram")
+    .theme(App::theme)
+    .subscription(subscription)
+    .window(iced::window::Settings {
+        size: Size::new(1024.0, 768.0),
+        // Pre-rendered RGBA so `from_rgba` needs no image decoder, unlike
+        // `from_file_data` which would pull the whole `image` feature.
+        icon: Some(
+            iced::window::icon::from_rgba(
+                include_bytes!("../assets/icon/icon-64.rgba").to_vec(),
+                64,
+                64,
+            )
+            .expect("assets/icon/icon-64.rgba must hold exactly 64x64 RGBA pixels"),
+        ),
+        ..Default::default()
+    })
+    .run();
+
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("filegram: GUI error: {error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 #[cfg(test)]

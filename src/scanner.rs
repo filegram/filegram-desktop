@@ -7,6 +7,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc as std_mpsc;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
@@ -49,21 +50,107 @@ pub enum ScanEvent {
     Finished(Arc<FsTree>),
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ScanOptions {
+    pub skip_hidden: bool,
+}
+
+impl ScanOptions {
+    fn skips(&self, file_name: &std::ffi::OsStr) -> bool {
+        self.skip_hidden && file_name.as_encoded_bytes().starts_with(b".")
+    }
+}
+
+type EventSink = Arc<dyn Fn(ScanEvent) + Send + Sync>;
+
 /// Starts the scan on a background thread, returns a stream of events for `iced::Task::run`.
 pub fn start_scan(root: PathBuf, cancel: Arc<AtomicBool>) -> impl Stream<Item = ScanEvent> {
+    start_scan_with_options(root, cancel, ScanOptions::default())
+}
+
+pub fn start_scan_with_options(
+    root: PathBuf,
+    cancel: Arc<AtomicBool>,
+    opts: ScanOptions,
+) -> impl Stream<Item = ScanEvent> {
     let (tx, rx) = mpsc::unbounded();
+    let sink: EventSink = Arc::new(move |event| {
+        let _ = tx.unbounded_send(event);
+    });
+    spawn_scan(root, cancel, opts, sink);
+    rx
+}
+
+/// Background scan over a standard channel, for consumers outside the iced runtime (TUI).
+pub fn start_scan_channel(
+    root: PathBuf,
+    cancel: Arc<AtomicBool>,
+    opts: ScanOptions,
+) -> std_mpsc::Receiver<ScanEvent> {
+    let (tx, rx) = std_mpsc::channel();
+    let sink: EventSink = Arc::new(move |event| {
+        let _ = tx.send(event);
+    });
+    spawn_scan(root, cancel, opts, sink);
+    rx
+}
+
+/// Blocking scan for one-off reports. `on_progress` is called at most every 100 ms.
+pub fn scan_blocking(
+    root: &Path,
+    cancel: &AtomicBool,
+    opts: &ScanOptions,
+    on_progress: &(dyn Fn(u64, &Path) + Send + Sync),
+) -> FsTree {
+    let arena = Mutex::new(root_arena(root));
+    let progress = Progress {
+        sink: ProgressSink::Callback(on_progress),
+        files: AtomicU64::new(0),
+        active_dirs: AtomicU64::new(0),
+        last_sent: Mutex::new(Instant::now()),
+    };
+    run_pool(root, &arena, cancel, opts, &progress);
+    FsTree::from_arena(&arena.lock().unwrap())
+}
+
+fn root_arena(root: &Path) -> Vec<ScanNode> {
     let name: Arc<str> = root
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
+        .filter(|s| !s.is_empty())
         .unwrap_or_else(|| root.display().to_string())
         .into();
-    let arena = Arc::new(Mutex::new(vec![ScanNode {
+    vec![ScanNode {
         name,
-        path: root.as_path().into(),
+        path: root.into(),
         size: 0,
         is_dir: true,
         parent: 0,
-    }]));
+    }]
+}
+
+fn run_pool(
+    root: &Path,
+    arena: &Mutex<Vec<ScanNode>>,
+    cancel: &AtomicBool,
+    opts: &ScanOptions,
+    progress: &Progress,
+) {
+    let visited = VisitedDirs::new();
+    visited.first_visit(root);
+    match rayon::ThreadPoolBuilder::new()
+        .num_threads(scan_thread_count())
+        .build()
+    {
+        Ok(pool) => {
+            pool.install(|| scan_dir(root, 0, arena, cancel, opts, progress, &visited))
+        }
+        Err(_) => scan_dir(root, 0, arena, cancel, opts, progress, &visited),
+    }
+}
+
+fn spawn_scan(root: PathBuf, cancel: Arc<AtomicBool>, opts: ScanOptions, sink: EventSink) {
+    let arena = Arc::new(Mutex::new(root_arena(&root)));
     // Condvar so the snapshot thread wakes immediately when the scan finishes,
     // instead of hanging out the rest of the interval.
     let done = Arc::new((Mutex::new(false), Condvar::new()));
@@ -71,30 +158,19 @@ pub fn start_scan(root: PathBuf, cancel: Arc<AtomicBool>) -> impl Stream<Item = 
     std::thread::spawn({
         let arena = arena.clone();
         let done = done.clone();
-        let tx = tx.clone();
+        let sink = sink.clone();
         move || {
             let progress = Progress {
-                tx: tx.clone(),
+                sink: ProgressSink::Channel(sink.clone()),
                 files: AtomicU64::new(0),
                 active_dirs: AtomicU64::new(0),
                 last_sent: Mutex::new(Instant::now()),
             };
-            let visited = VisitedDirs::new();
-            visited.first_visit(&root);
-            // Dedicated oversubscribed pool: `install` runs every nested
-            // `into_par_iter` on these threads. Fall back to the global pool.
-            match rayon::ThreadPoolBuilder::new()
-                .num_threads(scan_thread_count())
-                .build()
-            {
-                Ok(pool) => pool
-                    .install(|| scan_dir(&root, 0, &arena, &cancel, &progress, &visited)),
-                Err(_) => scan_dir(&root, 0, &arena, &cancel, &progress, &visited),
-            }
+            run_pool(&root, &arena, &cancel, &opts, &progress);
             *done.0.lock().unwrap() = true;
             done.1.notify_all();
             let tree = FsTree::from_arena(&arena.lock().unwrap());
-            let _ = tx.unbounded_send(ScanEvent::Finished(Arc::new(tree)));
+            sink(ScanEvent::Finished(Arc::new(tree)));
         }
     });
 
@@ -119,13 +195,9 @@ pub fn start_scan(root: PathBuf, cancel: Arc<AtomicBool>) -> impl Stream<Item = 
                 mirror.extend_from_slice(&nodes[mirror.len()..]);
             }
             let tree = FsTree::from_arena(&mirror);
-            if tx.unbounded_send(ScanEvent::Snapshot(Arc::new(tree))).is_err() {
-                return;
-            }
+            sink(ScanEvent::Snapshot(Arc::new(tree)));
         }
     });
-
-    rx
 }
 
 /// Dedups directories by (device, inode). APFS firmlinks (/Users, /Library)
@@ -166,15 +238,20 @@ impl VisitedDirs {
 
 /// Atomic file counter; updates reach the UI no more often than
 /// [`PROGRESS_INTERVAL_MS`]; `try_lock` keeps workers from waiting on each other.
-struct Progress {
-    tx: mpsc::UnboundedSender<ScanEvent>,
+enum ProgressSink<'a> {
+    Channel(EventSink),
+    Callback(&'a (dyn Fn(u64, &Path) + Send + Sync)),
+}
+
+struct Progress<'a> {
+    sink: ProgressSink<'a>,
     files: AtomicU64,
     /// `scan_dir` calls currently in flight; see [`ScanEvent::Progress`].
     active_dirs: AtomicU64,
     last_sent: Mutex<Instant>,
 }
 
-impl Progress {
+impl Progress<'_> {
     fn file_seen(&self, path: &Path) {
         let files = self.files.fetch_add(1, Ordering::Relaxed) + 1;
         let Ok(mut last_sent) = self.last_sent.try_lock() else {
@@ -184,11 +261,14 @@ impl Progress {
             return;
         }
         *last_sent = Instant::now();
-        let _ = self.tx.unbounded_send(ScanEvent::Progress {
-            current: path.display().to_string(),
-            files,
-            dirs: self.active_dirs.load(Ordering::Relaxed),
-        });
+        match &self.sink {
+            ProgressSink::Channel(sink) => sink(ScanEvent::Progress {
+                current: path.display().to_string(),
+                files,
+                dirs: self.active_dirs.load(Ordering::Relaxed),
+            }),
+            ProgressSink::Callback(cb) => cb(files, path),
+        }
     }
 }
 
@@ -217,6 +297,7 @@ fn scan_dir(
     dir_index: usize,
     arena: &Mutex<Vec<ScanNode>>,
     cancel: &AtomicBool,
+    opts: &ScanOptions,
     progress: &Progress,
     visited: &VisitedDirs,
 ) {
@@ -235,6 +316,10 @@ fn scan_dir(
         if cancel.load(Ordering::Relaxed) {
             break;
         }
+        let file_name = entry.file_name();
+        if opts.skips(&file_name) {
+            continue;
+        }
         let Ok(file_type) = entry
             .file_type()
             .or_else(|_| entry.metadata().map(|m| m.file_type()))
@@ -245,7 +330,7 @@ fn scan_dir(
         if file_type.is_symlink() {
             continue;
         }
-        let name: Arc<str> = entry.file_name().to_string_lossy().into_owned().into();
+        let name: Arc<str> = file_name.to_string_lossy().into_owned().into();
         let entry_path = entry.path();
         if file_type.is_dir() {
             if !visited.first_visit(&entry_path) {
@@ -283,9 +368,9 @@ fn scan_dir(
             .collect()
     };
 
-    subdirs
-        .into_par_iter()
-        .for_each(|(id, dir_path)| scan_dir(&dir_path, id, arena, cancel, progress, visited));
+    subdirs.into_par_iter().for_each(|(id, dir_path)| {
+        scan_dir(&dir_path, id, arena, cancel, opts, progress, visited)
+    });
 }
 
 #[cfg(test)]
@@ -391,9 +476,8 @@ mod tests {
         let visited = VisitedDirs::new();
         assert!(visited.first_visit(&dir.path().join("sub")));
 
-        let (tx, _rx) = mpsc::unbounded();
         let progress = Progress {
-            tx,
+            sink: ProgressSink::Callback(&|_, _| {}),
             files: AtomicU64::new(0),
             active_dirs: AtomicU64::new(0),
             last_sent: Mutex::new(Instant::now()),
@@ -406,7 +490,8 @@ mod tests {
             parent: 0,
         }]);
         let cancel = AtomicBool::new(false);
-        scan_dir(dir.path(), 0, &arena, &cancel, &progress, &visited);
+        let opts = ScanOptions::default();
+        scan_dir(dir.path(), 0, &arena, &cancel, &opts, &progress, &visited);
 
         let nodes = arena.lock().unwrap();
         assert!(
@@ -427,5 +512,32 @@ mod tests {
         let root = tree.node(tree.root);
         assert!(root.children.is_empty());
         assert_eq!(root.size, DIR_ENTRY_SIZE);
+    }
+
+    #[test]
+    fn scan_blocking_with_skip_hidden_omits_dot_entries() {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("visible.bin"), vec![0u8; 100]).unwrap();
+        fs::create_dir(dir.path().join(".hidden")).unwrap();
+        fs::write(dir.path().join(".hidden/secret.bin"), vec![0u8; 500]).unwrap();
+        fs::write(dir.path().join(".dotfile"), vec![0u8; 50]).unwrap();
+
+        let cancel = AtomicBool::new(false);
+        let tree = scan_blocking(
+            dir.path(),
+            &cancel,
+            &ScanOptions { skip_hidden: true },
+            &|_, _| {},
+        );
+        let names: Vec<&str> = tree
+            .node(tree.root)
+            .children
+            .iter()
+            .map(|&id| tree.node(id).name.as_ref())
+            .collect();
+        assert_eq!(names, vec!["visible.bin"]);
+
+        let with_hidden = scan_blocking(dir.path(), &cancel, &ScanOptions::default(), &|_, _| {});
+        assert_eq!(with_hidden.node(with_hidden.root).children.len(), 3);
     }
 }
