@@ -22,7 +22,7 @@
     {
       "registryType": "mcpb",
       "identifier": "https://github.com/filegram/filegram-desktop/releases/download/v0.2.14/filegram-0.2.14.mcpb",
-      "fileSha256": "ffc1992f38f3554d66d4c84632b3b07262ee7507dce63f744fdf4453998b5ded",
+      "fileSha256": "636c2436395c3648cd056c58d7be1c4f2b52d4bbbaf23eed1a5b09384134b520",
       "transport": {
         "type": "stdio"
       }

@@ -8,6 +8,12 @@ name: Publish to MCP Registry
 on:
   push:
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  workflow_call:
+    inputs:
+      version:
+        description: "Published GitHub Release version without v (e.g. 0.2.14)"
+        required: true
+        type: string
   workflow_dispatch:
     inputs:
       version:
@@ -28,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ github.event_name == 'push' && github.ref || github.event.repository.default_branch }}
+          ref: ${{ inputs.version && github.event_name == 'workflow_call' && format('refs/tags/v{0}', inputs.version) || (github.event_name == 'push' && github.ref || github.event.repository.default_branch) }}
 
       - uses: actions/setup-node@v4
         with:

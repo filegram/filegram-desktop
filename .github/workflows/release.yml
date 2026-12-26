@@ -168,3 +168,17 @@ jobs:
       contents: write
     with:
       version: ${{ inputs.version }}
+
+  # Build the cross-platform MCPB bundle from the release binaries and publish
+  # it (plus server.json metadata) to the Official MCP Registry via GitHub OIDC.
+  # Triggered by workflow_call because tags pushed with GITHUB_TOKEN do not fire
+  # other workflows' tag-push triggers.
+  mcp-registry:
+    name: Publish to Official MCP Registry
+    needs: [prepare, publish]
+    uses: ./.github/workflows/publish-mcp-registry.yml
+    permissions:
+      id-token: write
+      contents: write
+    with:
+      version: ${{ inputs.version }}
