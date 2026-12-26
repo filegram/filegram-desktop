@@ -1,0 +1,31 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.filegram/filegram",
+  "title": "Filegram",
+  "description": "Disk space analyzer with MCP tools to scan folders, list treemap bricks and largest files.",
+  "repository": {
+    "url": "https://github.com/filegram/filegram-desktop",
+    "source": "github"
+  },
+  "version": "0.2.14",
+  "websiteUrl": "https://github.com/filegram/filegram-desktop",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/filegram/filegram-desktop/master/assets/icon/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/filegram/filegram-desktop/releases/download/v0.2.14/filegram-0.2.14.mcpb",
+      "fileSha256": "ffc1992f38f3554d66d4c84632b3b07262ee7507dce63f744fdf4453998b5ded",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

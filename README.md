@@ -184,6 +184,24 @@ In the TUI, `Tab` switches between **List** and **Bricks** (treemap) views:
 See **[docs/cli-and-mcp.md](docs/cli-and-mcp.md)** for full tool
 parameters, JSON-RPC wire examples, response schemas and a ready-to-run Python functional-test script.
 
+Filegram is published on the **Official MCP Registry** as `io.github.filegram/filegram` and packaged
+as a cross-platform **MCPB bundle** (`filegram-<version>.mcpb` attached to each GitHub Release from 0.2.14
+onwards, with `platform_overrides` selecting the right Linux/macOS/Windows binary). A root `Dockerfile`
+also runs the stdio server in a container:
+
+```json
+{
+  "mcpServers": {
+    "filegram": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "/home:/home", "filegram-mcp"]
+    }
+  }
+}
+```
+
+Build the image from the repo root first with `docker build -t filegram-mcp .`, and pass `-v <host-path>:<container-path>` mounts in `args` for directories you want scanned inside the container.
+
 Filegram can run as a [Model Context Protocol](https://modelcontextprotocol.io/)
 server over stdio (newline-delimited JSON-RPC 2.0). In this mode it never opens a
 window, even when `DISPLAY`/`WAYLAND_DISPLAY` is set, and never writes non-JSON
