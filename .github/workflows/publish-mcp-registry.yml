@@ -82,7 +82,7 @@ jobs:
         run: ./mcp-publisher login github-oidc
 
       - name: Publish to MCP Registry
-        run: ./mcp-publisher publish server.json --skip-existing
+        run: ./mcp-publisher publish --skip-existing server.json
 
       - name: Verify server via public registry API
         run: |
