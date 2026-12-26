@@ -181,8 +181,14 @@ In the TUI, `Tab` switches between **List** and **Bricks** (treemap) views:
 
 ## MCP server (for AI agents)
 
+[![Filegram MCP server – quality and maintenance score on Glama](https://glama.ai/mcp/servers/filegram/filegram-desktop/badges/score.svg)](https://glama.ai/mcp/servers/filegram/filegram-desktop)
+
 See **[docs/cli-and-mcp.md](docs/cli-and-mcp.md)** for full tool
 parameters, JSON-RPC wire examples, response schemas and a ready-to-run Python functional-test script.
+
+Filegram is listed in the [Glama MCP directory](https://glama.ai/mcp/servers/filegram/filegram-desktop):
+browse the server's tools and check its quality score, or test it online using the
+[MCP Inspector](https://glama.ai/mcp/inspector).
 
 Filegram is published on the **Official MCP Registry** as `io.github.filegram/filegram` and packaged
 as a cross-platform **MCPB bundle** (`filegram-<version>.mcpb` attached to each GitHub Release from 0.2.14
